@@ -1,7 +1,7 @@
 // ==========================================
 // KONFIGURASI UTAMA BENGKEL
 // ==========================================
-const NOMOR_WHATSAPP = "6281234567890"; // Ganti nomor WA Anda (diawali 62)
+const NOMOR_WHATSAPP = "6282126880631"; // Ganti nomor WA Anda (diawali 62)
 const NOMOR_WA_TAMPIL = "0812-3456-7890"; // Format tampilan di poster E-Catalog
 const PIN_ADMIN = "123";                // PIN rahasia untuk membuka Panel Admin
 const NAMA_BENGKEL_WATERMARK = "BENGKEL LAS KARYA MANDIRI";
