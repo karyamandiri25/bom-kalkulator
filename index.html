@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bengkel Las Karya Mandiri - Portofolio & Simulasi BOM</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <header class="navbar">
+        <div class="container nav-container">
+            <a href="#" class="logo">BENGKEL LAS <span>KARYA MANDIRI</span></a>
+            <nav class="nav-links" id="navLinks">
+                <a href="#beranda">Beranda</a>
+                <a href="#layanan">Layanan</a>
+                <a href="#galeri">Portofolio</a>
+                <a href="#bom-kalkulator">Rakit BOM</a>
+                <a href="#kontak">Kontak</a>
+            </nav>
+            <button class="menu-toggle" id="menuToggle" aria-label="Buka Menu">&#9776;</button>
+        </div>
+    </header>
+
+    <section id="beranda" class="hero">
+        <div class="container hero-content">
+            <span class="badge">Spesialis Las Listrik, Argon & Konstruksi Besi</span>
+            <h1>Konstruksi Besi Presisi, Kokoh, dan Transparan</h1>
+            <p>Rakit sendiri spesifikasi material besi, atap, hingga finishing melalui kalkulator <strong>Bill of Materials (BOM)</strong> untuk mengetahui kebutuhan bahan dan biaya secara transparan.</p>
+            <div class="hero-buttons">
+                <a href="#bom-kalkulator" class="btn btn-primary">Rakit & Hitung BOM</a>
+                <a href="#galeri" class="btn btn-outline">Lihat Hasil Kerja</a>
+            </div>
+            <div class="hero-stats">
+                <div class="stat-item"><h3>500+</h3><p>Proyek Selesai</p></div>
+                <div class="stat-item"><h3>SNI</h3><p>Besi Full Ketebalan</p></div>
+                <div class="stat-item"><h3>GRATIS</h3><p>Survei & Ukur Lokasi</p></div>
+            </div>
+        </div>
+    </section>
+
+    <section id="layanan" class="section">
+        <div class="container">
+            <div class="section-header">
+                <h2>Layanan Pengerjaan</h2>
+                <p>Dikerjakan oleh tenaga las berpengalaman dengan sambungan rapat dan cat anti karat.</p>
+            </div>
+            <div class="grid-3">
+                <div class="card service-card">
+                    <h3>Pagar & Gerbang</h3>
+                    <p>Pagar besi minimalis, gerbang sliding, pintu lipat, dan plat cutting laser modern.</p>
+                </div>
+                <div class="card service-card">
+                    <h3>Kanopi & Atap</h3>
+                    <p>Rangka hollow galvanis atau WF dengan atap Alderon, Spandek pasir, dan Solarflat.</p>
+                </div>
+                <div class="card service-card">
+                    <h3>Railing Tangga & Balkon</h3>
+                    <p>Railing hollow minimalis, kombinasi pegangan kayu, maupun stainless steel anti karat.</p>
+                </div>
+                <div class="card service-card">
+                    <h3>Teralis & Pengaman</h3>
+                    <p>Teralis jendela besi nako solid, pintu kasa nyamuk baja, dan kerangkeng pengaman.</p>
+                </div>
+                <div class="card service-card">
+                    <h3>Mezzanine & Rak Gudang</h3>
+                    <p>Konstruksi lantai mezzanine indoor/outdoor, tangga putar, dan rak besi heavy-duty.</p>
+                </div>
+                <div class="card service-card">
+                    <h3>Las Panggilan & Servis</h3>
+                    <p>Perbaikan engsel pagar patah, ganti roda gerbang, tambah penguat, dan cat ulang.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="galeri" class="section bg-darker">
+        <div class="container">
+            <div class="section-header">
+                <h2>Portofolio Proyek</h2>
+                <p>Dokumentasi pekerjaan yang telah selesai dipasang di lokasi klien.</p>
+            </div>
+
+            <div class="filter-buttons">
+                <button class="filter-btn active" data-filter="all">Semua</button>
+                <button class="filter-btn" data-filter="pagar">Pagar</button>
+                <button class="filter-btn" data-filter="kanopi">Kanopi</button>
+                <button class="filter-btn" data-filter="railing">Railing & Teralis</button>
+            </div>
+
+            <div class="grid-3">
+                <div class="card project-card" data-category="pagar">
+                    <div class="project-img" style="background-image: url('https://images.unsplash.com/photo-1558036117-15d82a90b9b1?auto=format&fit=crop&w=800&q=80');">
+                        <span class="tag">Pagar Sliding</span>
+                    </div>
+                    <div class="project-info">
+                        <h3>Pagar Hollow Galvanis 4x6</h3>
+                        <p>Finishing cat duco hitam doff + rel besi siku full.</p>
+                    </div>
+                </div>
+
+                <div class="card project-card" data-category="kanopi">
+                    <div class="project-img" style="background-image: url('https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=800&q=80');">
+                        <span class="tag">Kanopi Alderon</span>
+                    </div>
+                    <div class="project-info">
+                        <h3>Kanopi Carport Rangka Double</h3>
+                        <p>Hollow 5x10 tebal 1.4mm dengan atap Alderon Twinwall.</p>
+                    </div>
+                </div>
+
+                <div class="card project-card" data-category="railing">
+                    <div class="project-img" style="background-image: url('https://images.unsplash.com/photo-1509644851169-2acc08aa25b5?auto=format&fit=crop&w=800&q=80');">
+                        <span class="tag">Railing Tangga</span>
+                    </div>
+                    <div class="project-info">
+                        <h3>Railing Tangga Industrial</h3>
+                        <p>Kombinasi rangka besi hollow dan handrail kayu merbau.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="bom-kalkulator" class="section">
+        <div class="container">
+            <div class="section-header">
+                <h2>Simulasi Bill of Materials (BOM)</h2>
+                <p>Pilih barang jadi dan tentukan spesifikasi materialnya. Kebutuhan bahan dan estimasi biaya dihitung otomatis.</p>
+            </div>
+
+            <div class="bom-layout">
+                <div class="card calc-box">
+                    <div class="db-badge" id="dbStatus">Memuat database material...</div>
+
+                    <form id="bomForm">
+                        <div class="form-group">
+                            <label for="produkJadi">1. Pilih Barang Jadi</label>
+                            <select id="produkJadi"></select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="matRangka">2. Material Rangka Utama</label>
+                            <select id="matRangka"></select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="matIsian">3. Material Atap / Jari-Jari / Isian</label>
+                            <select id="matIsian"></select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="matFinishing">4. Finishing & Jasa Pengerjaan</label>
+                            <select id="matFinishing"></select>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="ukuranBom" id="labelUkuran">5. Luas Area (m²)</label>
+                                <input type="number" id="ukuranBom" min="1" step="0.5" value="12" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="namaPemesan">Nama Anda</label>
+                                <input type="text" id="namaPemesan" placeholder="Contoh: Bpk. Asep">
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card bom-summary">
+                    <div class="bom-head">
+                        <h3>Rincian Bill of Materials</h3>
+                        <span class="tag-inline" id="bomTitleTag">Kanopi</span>
+                    </div>
+
+                    <div class="table-wrap">
+                        <table class="bom-table">
+                            <thead>
+                                <tr>
+                                    <th>Komponen</th>
+                                    <th>Material Terpilih</th>
+                                    <th>Est. Qty</th>
+                                    <th class="right">Subtotal</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bomTableBody"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="result-box">
+                        <span>Total Estimasi Biaya (Material + Jasa):</span>
+                        <h3 id="totalHargaBom">Rp 0</h3>
+                        <small>*Perhitungan otomatis sudah termasuk estimasi waste potongan & kawat las.</small>
+                    </div>
+
+                    <div class="action-buttons">
+                        <button type="button" id="btnKirimBom" class="btn btn-primary">
+                            Kirim BOM ke WhatsApp
+                        </button>
+                        <button type="button" id="btnDownloadCsv" class="btn btn-outline">
+                            Download Spreadsheet (.CSV)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer id="kontak" class="footer">
+        <div class="container footer-grid">
+            <div>
+                <a href="#" class="logo">BENGKEL LAS <span>KARYA MANDIRI</span></a>
+                <p>Solusi konstruksi besi dan stainless steel dengan perhitungan material transparan.</p>
+            </div>
+            <div>
+                <h4>Workshop</h4>
+                <p>Jl. Raya Industri No. 45, Coblong, Kota Bandung</p>
+                <p>Senin – Sabtu: 08.00 – 17.00 WIB</p>
+            </div>
+            <div>
+                <h4>Kontak</h4>
+                <p>WhatsApp: <strong>0812-3456-7890</strong></p>
+                <p>Email: bengkellas.karyamandiri@gmail.com</p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2026 Bengkel Las Karya Mandiri.</p>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
