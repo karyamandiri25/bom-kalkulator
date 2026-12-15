@@ -1,19 +1,13 @@
 // ==========================================
 // KONFIGURASI UTAMA BENGKEL
 // ==========================================
-const NOMOR_WHATSAPP = "6282126880631"; // Ganti nomor WA Anda (diawali 62)
-const NOMOR_WA_TAMPIL = "0821-2688-0631"; // Format tampilan di poster E-Catalog
+const NOMOR_WHATSAPP = "6281234567890"; // Ganti nomor WA Anda (diawali 62)
+const NOMOR_WA_TAMPIL = "0812-3456-7890"; // Format tampilan di poster E-Catalog
 const PIN_ADMIN = "123";                // PIN rahasia untuk membuka Panel Admin
 const NAMA_BENGKEL_WATERMARK = "BENGKEL LAS KARYA MANDIRI";
 const ALAMAT_SINGKAT = "Bandung & Sekitarnya • Gratis Survei Lokasi";
 
-const STORAGE_PRODUK_KEY = "bengkel_dinamis_produk_v4";
-const STORAGE_KATEGORI_KEY = "bengkel_dinamis_kategori_v4";
-const STORAGE_MATERIAL_KEY = "bengkel_dinamis_material_v4";
-const STORAGE_PROYEK_KEY = "bengkel_dinamis_proyek_v4";
-const STORAGE_ATURAN_KEY = "bengkel_dinamis_aturan_kepatutan_v1";
-
-// Data awal bawaan (bisa ditambah, diubah, atau dihapus oleh Admin kapan saja)
+// Data awal bawaan (otomatis diisi ke Supabase jika tabel masih kosong pertama kali)
 const DEFAULT_PRODUK = [
     {
         kode: "kanopi",
@@ -94,6 +88,7 @@ let daftarProduk = [];
 let daftarKategori = [];
 let daftarMaterial = [];
 let daftarAturanKepatutan = [];
+let daftarProyekCache = [];
 let hasilBomSaatIni = [];
 let peringatanAktifSaatIni = [];
 let adminTerautentikasi = false;
@@ -114,38 +109,51 @@ let matImgPen = "";
 let matImgHas = "";
 
 // ==========================================
-// 1. MANAJEMEN DATA & PENYIMPANAN
+// 1. MANAJEMEN DATA SUPABASE
 // ==========================================
-function muatSemuaData() {
-    const savedProduk = localStorage.getItem(STORAGE_PRODUK_KEY);
-    const savedKategori = localStorage.getItem(STORAGE_KATEGORI_KEY);
-    const savedMaterial = localStorage.getItem(STORAGE_MATERIAL_KEY);
-    const savedAturan = localStorage.getItem(STORAGE_ATURAN_KEY);
+async function muatSemuaData() {
+    const dbStatus = document.getElementById('dbStatus');
+    try {
+        if (dbStatus) {
+            dbStatus.style.color = "#f97316";
+            dbStatus.textContent = "Menghubungkan ke database Supabase...";
+        }
 
-    daftarProduk = savedProduk ? JSON.parse(savedProduk) : [...DEFAULT_PRODUK];
-    daftarKategori = savedKategori ? JSON.parse(savedKategori) : [...DEFAULT_KATEGORI];
-    daftarMaterial = savedMaterial ? JSON.parse(savedMaterial) : [...DEFAULT_MATERIAL];
-    daftarAturanKepatutan = savedAturan ? JSON.parse(savedAturan) : [];
+        const data = await SupabaseDB.fetchAllData();
 
-    perbaruiStatusDatabase();
+        // Jika tabel Supabase masih kosong saat pertama kali dibuka, isi dengan data bawaan
+        if (data.produk.length === 0) {
+            for (const p of DEFAULT_PRODUK) await SupabaseDB.upsertProduk(p);
+            for (const k of DEFAULT_KATEGORI) await SupabaseDB.upsertKategori(k);
+            for (const m of DEFAULT_MATERIAL) await SupabaseDB.upsertMaterial(m);
+
+            const seeded = await SupabaseDB.fetchAllData();
+            daftarProduk = seeded.produk;
+            daftarKategori = seeded.kategori;
+            daftarMaterial = seeded.material;
+            daftarAturanKepatutan = seeded.aturan;
+        } else {
+            daftarProduk = data.produk;
+            daftarKategori = data.kategori;
+            daftarMaterial = data.material;
+            daftarAturanKepatutan = data.aturan;
+        }
+
+        perbaruiStatusDatabase();
+    } catch (err) {
+        console.error("Gagal memuat data dari Supabase:", err);
+        if (dbStatus) {
+            dbStatus.style.color = "#ef4444";
+            dbStatus.textContent = "Gagal terhubung ke Supabase (Periksa URL / Anon Key di supabase-db.js)";
+        }
+    }
 }
 
 function perbaruiStatusDatabase() {
     const dbStatus = document.getElementById('dbStatus');
     if (dbStatus) {
-        dbStatus.textContent = `Database Aktif: ${daftarProduk.length} Produk • ${daftarMaterial.length} Material • ${daftarAturanKepatutan.length} Aturan Rakit`;
-    }
-}
-
-function simpanSemuaData() {
-    try {
-        localStorage.setItem(STORAGE_PRODUK_KEY, JSON.stringify(daftarProduk));
-        localStorage.setItem(STORAGE_KATEGORI_KEY, JSON.stringify(daftarKategori));
-        localStorage.setItem(STORAGE_MATERIAL_KEY, JSON.stringify(daftarMaterial));
-        localStorage.setItem(STORAGE_ATURAN_KEY, JSON.stringify(daftarAturanKepatutan));
-        perbaruiStatusDatabase();
-    } catch (e) {
-        alert("Kapasitas penyimpanan browser penuh karena ukuran gambar terlalu besar. Hapus beberapa item lama atau gunakan gambar lebih kecil.");
+        dbStatus.style.color = "#22c55e";
+        dbStatus.textContent = `Ready..: ${daftarProduk.length} Produk • ${daftarMaterial.length} Material • ${daftarAturanKepatutan.length} Aturan Rakit`;
     }
 }
 
@@ -160,7 +168,7 @@ function prosesKompresGambar(file, maxWidth, maxHeight, callback) {
             canvas.height = Math.round(img.height * scale);
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            callback(canvas.toDataURL('image/jpeg', 0.84));
+            callback(canvas.toDataURL('image/jpeg', 0.82));
         };
         img.src = ev.target.result;
     };
@@ -1095,7 +1103,7 @@ function hitungBOM(kodeKategoriBaruDiubah = "") {
 }
 
 // ==========================================
-// 4. GALERI PORTOFOLIO PROYEK
+// 4. GALERI PORTOFOLIO PROYEK (SUPABASE)
 // ==========================================
 document.getElementById('menuToggle').addEventListener('click', () => {
     document.getElementById('navLinks').classList.toggle('active');
@@ -1114,40 +1122,47 @@ function pasangEventFilterGaleri() {
     });
 }
 
-function muatProyekKustomGaleri() {
+async function muatProyekKustomGaleri() {
     const gridGaleri = document.querySelector('#galeri .grid-3');
     if (!gridGaleri) return;
 
-    gridGaleri.innerHTML = "";
-    const daftarProyek = JSON.parse(localStorage.getItem(STORAGE_PROYEK_KEY) || "[]");
+    gridGaleri.innerHTML = `<p style="color:#9ca3af; text-align:center; grid-column:1/-1;">Memuat dokumentasi proyek dari database...</p>`;
 
-    if (daftarProyek.length === 0) {
-        gridGaleri.innerHTML = `
-            <div class="empty-portfolio-box">
-                <p style="font-size:0.95rem; color:#e5e7eb; font-weight:600; margin-bottom:0.35rem;">Belum Ada Dokumentasi Proyek Dipublikasikan</p>
-                <p style="font-size:0.84rem;">Dokumentasi hasil pemasangan di lokasi klien akan tampil di sini setelah diunggah oleh Admin.</p>
-            </div>
-        `;
-        return;
+    try {
+        daftarProyekCache = await SupabaseDB.fetchProyek();
+        gridGaleri.innerHTML = "";
+
+        if (daftarProyekCache.length === 0) {
+            gridGaleri.innerHTML = `
+                <div class="empty-portfolio-box">
+                    <p style="font-size:0.95rem; color:#e5e7eb; font-weight:600; margin-bottom:0.35rem;">Belum Ada Dokumentasi Proyek Dipublikasikan</p>
+                    <p style="font-size:0.84rem;">Dokumentasi hasil pemasangan di lokasi klien akan tampil di sini setelah diunggah oleh Admin.</p>
+                </div>
+            `;
+            return;
+        }
+
+        daftarProyekCache.slice().reverse().forEach(p => {
+            const card = document.createElement('div');
+            card.className = 'card project-card';
+            card.setAttribute('data-category', p.kategori);
+            card.innerHTML = `
+                <div class="project-img" style="background-image: url('${p.gambarDataUrl}');">
+                    <span class="tag">${p.labelKategori}</span>
+                </div>
+                <div class="project-info">
+                    <h3>${p.judul}</h3>
+                    <p>${p.deskripsi}</p>
+                </div>
+            `;
+            gridGaleri.appendChild(card);
+        });
+
+        pasangEventFilterGaleri();
+    } catch (err) {
+        console.error("Gagal memuat galeri dari Supabase:", err);
+        gridGaleri.innerHTML = `<p style="color:#ef4444; text-align:center; grid-column:1/-1;">Gagal memuat dokumentasi proyek dari Supabase.</p>`;
     }
-
-    daftarProyek.slice().reverse().forEach(p => {
-        const card = document.createElement('div');
-        card.className = 'card project-card';
-        card.setAttribute('data-category', p.kategori);
-        card.innerHTML = `
-            <div class="project-img" style="background-image: url('${p.gambarDataUrl}');">
-                <span class="tag">${p.labelKategori}</span>
-            </div>
-            <div class="project-info">
-                <h3>${p.judul}</h3>
-                <p>${p.deskripsi}</p>
-            </div>
-        `;
-        gridGaleri.appendChild(card);
-    });
-
-    pasangEventFilterGaleri();
 }
 
 // ==========================================
@@ -1644,7 +1659,7 @@ function renderPosterECatalog(opsi, regenerasiGambar = true) {
 }
 
 // ==========================================
-// 7. PANEL ADMIN WORKSHOP (PIN: 123) + FITUR EDIT & KONFIRMASI HAPUS
+// 7. PANEL ADMIN WORKSHOP (PIN: 123) + SUPABASE CRUD + EDIT & KONFIRMASI HAPUS
 // ==========================================
 function siapkanModalAdminTersembunyi() {
     if (document.getElementById('hiddenAdminBackdrop')) return;
@@ -1656,7 +1671,7 @@ function siapkanModalAdminTersembunyi() {
         <div class="admin-modal">
             <div class="admin-modal-head">
                 <div>
-                    <h3 style="font-size:1.1rem; color:#f97316;">Panel Admin Workshop</h3>
+                    <h3 style="font-size:1.1rem; color:#f97316;">Panel Admin Workshop (Supabase Cloud)</h3>
                     <small style="color:#9ca3af;">Kelola Portofolio, Rumus BOM, Aturan Kepatutan Perakitan & E-Catalog Sosmed</small>
                 </div>
                 <button type="button" class="admin-close-btn" id="btnCloseAdmin">&times;</button>
@@ -1975,7 +1990,7 @@ function siapkanModalAdminTersembunyi() {
         modalHtml.classList.remove('open');
     });
 
-    // --- LOGIKA TAB 1: UPLOAD & EDIT DOKUMENTASI PROYEK ESTETIK ---
+    // --- LOGIKA TAB 1: UPLOAD & EDIT DOKUMENTASI PROYEK ESTETIK (SUPABASE) ---
     document.getElementById('adminFotoInput').addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (!file) return;
@@ -2017,7 +2032,7 @@ function siapkanModalAdminTersembunyi() {
                 ctx.textAlign = "left";
                 ctx.fillText(NAMA_BENGKEL_WATERMARK, targetW - 300, targetH - 26);
 
-                gambarProyekEstetik = canvas.toDataURL('image/jpeg', 0.85);
+                gambarProyekEstetik = canvas.toDataURL('image/jpeg', 0.82);
                 const prev = document.getElementById('adminPreviewEstetik');
                 prev.src = gambarProyekEstetik;
                 prev.style.display = "block";
@@ -2027,7 +2042,7 @@ function siapkanModalAdminTersembunyi() {
         reader.readAsDataURL(file);
     });
 
-    document.getElementById('btnSimpanProyekAdmin').addEventListener('click', () => {
+    document.getElementById('btnSimpanProyekAdmin').addEventListener('click', async () => {
         const judul = document.getElementById('adminJudulProyek').value.trim();
         const katSel = document.getElementById('adminKategoriProyek');
         const kategori = katSel.value;
@@ -2039,32 +2054,34 @@ function siapkanModalAdminTersembunyi() {
             return;
         }
 
-        let daftarProyek = JSON.parse(localStorage.getItem(STORAGE_PROYEK_KEY) || "[]");
+        const btn = document.getElementById('btnSimpanProyekAdmin');
+        const teksAsli = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Menyimpan ke Supabase...";
 
-        if (editProyekId !== null) {
-            const idx = daftarProyek.findIndex(p => p.id === editProyekId);
-            if (idx !== -1) {
-                daftarProyek[idx] = {
-                    ...daftarProyek[idx],
-                    judul,
-                    kategori,
-                    labelKategori,
-                    deskripsi,
-                    gambarDataUrl: gambarProyekEstetik
-                };
-            }
-            localStorage.setItem(STORAGE_PROYEK_KEY, JSON.stringify(daftarProyek));
+        try {
+            const isEdit = editProyekId !== null;
+            const itemProyek = {
+                id: isEdit ? String(editProyekId) : String(Date.now()),
+                judul,
+                kategori,
+                labelKategori,
+                deskripsi,
+                gambarDataUrl: gambarProyekEstetik
+            };
+
+            await SupabaseDB.upsertProyek(itemProyek);
             resetFormProyekAdmin();
-            muatProyekKustomGaleri();
+            await muatProyekKustomGaleri();
             renderDaftarAdmin();
-            alert("Perubahan dokumentasi proyek berhasil disimpan!");
-        } else {
-            daftarProyek.push({ id: Date.now(), judul, kategori, labelKategori, deskripsi, gambarDataUrl: gambarProyekEstetik });
-            localStorage.setItem(STORAGE_PROYEK_KEY, JSON.stringify(daftarProyek));
-            resetFormProyekAdmin();
-            muatProyekKustomGaleri();
-            renderDaftarAdmin();
-            alert("Dokumentasi proyek berhasil dipublikasikan!");
+            alert(isEdit ? "Perubahan dokumentasi proyek berhasil disimpan ke Supabase!" : "Dokumentasi proyek berhasil dipublikasikan ke Supabase!");
+        } catch (err) {
+            console.error(err);
+            alert("Gagal menyimpan dokumentasi proyek ke Supabase.");
+        } finally {
+            btn.disabled = false;
+            if (editProyekId === null) btn.textContent = "Generate Estetik & Tampilkan di Portofolio";
+            else btn.textContent = teksAsli;
         }
     });
 
@@ -2073,7 +2090,7 @@ function siapkanModalAdminTersembunyi() {
         renderDaftarAdmin();
     });
 
-    // --- LOGIKA TAB 2: TAMBAH & EDIT PRODUK JADI & KATEGORI KOMPONEN ---
+    // --- LOGIKA TAB 2: TAMBAH & EDIT PRODUK JADI & KATEGORI KOMPONEN (SUPABASE) ---
     document.getElementById('admNewProdukImgPenerapan').addEventListener('change', (e) => {
         if (e.target.files[0]) prosesKompresGambar(e.target.files[0], 700, 450, (url) => { imgDefaultPenerapan = url; });
     });
@@ -2081,7 +2098,7 @@ function siapkanModalAdminTersembunyi() {
         if (e.target.files[0]) prosesKompresGambar(e.target.files[0], 800, 500, (url) => { imgDefaultHasil = url; });
     });
 
-    document.getElementById('btnAddProdukBaru').addEventListener('click', () => {
+    document.getElementById('btnAddProdukBaru').addEventListener('click', async () => {
         const nama = document.getElementById('admNewProdukNama').value.trim();
         const satuan_ukur = document.getElementById('admNewProdukSatuan').value.trim() || "Luas / Ukuran (m²)";
         if (!nama) {
@@ -2089,38 +2106,41 @@ function siapkanModalAdminTersembunyi() {
             return;
         }
 
-        if (editProdukKode !== null) {
-            const idx = daftarProduk.findIndex(p => p.kode === editProdukKode);
-            if (idx !== -1) {
-                daftarProduk[idx] = {
-                    ...daftarProduk[idx],
-                    nama,
-                    satuan_ukur,
-                    gambar_penerapan: imgDefaultPenerapan,
-                    gambar_hasil: imgDefaultHasil
-                };
-            }
-            simpanSemuaData();
-            resetFormProdukAdmin();
-            bangunFormBomDinamis();
-            sinkronDropdownAdmin();
-            renderDaftarAdmin();
-            alert("Perubahan Produk Jadi berhasil disimpan!");
-        } else {
-            const kode = "prod_" + Date.now();
-            daftarProduk.push({
-                kode,
+        const btn = document.getElementById('btnAddProdukBaru');
+        btn.disabled = true;
+        btn.textContent = "Menyimpan ke Supabase...";
+
+        try {
+            const isEdit = editProdukKode !== null;
+            const itemProduk = {
+                kode: isEdit ? editProdukKode : "prod_" + Date.now(),
                 nama,
                 satuan_ukur,
                 gambar_penerapan: imgDefaultPenerapan,
                 gambar_hasil: imgDefaultHasil
-            });
-            simpanSemuaData();
+            };
+
+            await SupabaseDB.upsertProduk(itemProduk);
+
+            if (isEdit) {
+                const idx = daftarProduk.findIndex(p => p.kode === editProdukKode);
+                if (idx !== -1) daftarProduk[idx] = itemProduk;
+            } else {
+                daftarProduk.push(itemProduk);
+            }
+
+            perbaruiStatusDatabase();
             resetFormProdukAdmin();
             bangunFormBomDinamis();
             sinkronDropdownAdmin();
             renderDaftarAdmin();
-            alert("Produk Jadi baru berhasil ditambahkan!");
+            alert(isEdit ? "Perubahan Produk Jadi berhasil disimpan ke Supabase!" : "Produk Jadi baru berhasil ditambahkan ke Supabase!");
+        } catch (err) {
+            console.error(err);
+            alert("Gagal menyimpan Produk Jadi ke Supabase.");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "+ Simpan Produk Jadi";
         }
     });
 
@@ -2129,7 +2149,7 @@ function siapkanModalAdminTersembunyi() {
         renderDaftarAdmin();
     });
 
-    document.getElementById('btnAddKategoriBaru').addEventListener('click', () => {
+    document.getElementById('btnAddKategoriBaru').addEventListener('click', async () => {
         const produk = document.getElementById('admKatProdukSelect').value;
         const nama = document.getElementById('admNewKatNama').value.trim();
         if (!produk || !nama) {
@@ -2137,39 +2157,48 @@ function siapkanModalAdminTersembunyi() {
             return;
         }
 
-        if (editKategoriId !== null) {
-            const idx = daftarKategori.findIndex(k => k.id === editKategoriId);
-            if (idx !== -1) {
-                const katLama = daftarKategori[idx];
-                // Jika produk induknya ikut diubah saat edit, perbarui juga relasi material pada kategori ini
-                if (katLama.produk !== produk) {
-                    daftarMaterial.forEach(m => {
-                        if (m.produk === katLama.produk && m.kategori === katLama.kode) {
-                            m.produk = produk;
+        const btn = document.getElementById('btnAddKategoriBaru');
+        btn.disabled = true;
+        btn.textContent = "Menyimpan ke Supabase...";
+
+        try {
+            const isEdit = editKategoriId !== null;
+            if (isEdit) {
+                const idx = daftarKategori.findIndex(k => k.id === editKategoriId);
+                if (idx !== -1) {
+                    const katLama = daftarKategori[idx];
+                    const katBaru = { ...katLama, produk, nama };
+                    await SupabaseDB.upsertKategori(katBaru);
+
+                    // Jika produk induknya ikut diubah saat edit, perbarui relasi material di Supabase
+                    if (katLama.produk !== produk) {
+                        for (const m of daftarMaterial) {
+                            if (m.produk === katLama.produk && m.kategori === katLama.kode) {
+                                m.produk = produk;
+                                await SupabaseDB.upsertMaterial(m);
+                            }
                         }
-                    });
+                    }
+                    daftarKategori[idx] = katBaru;
                 }
-                daftarKategori[idx] = {
-                    ...katLama,
-                    produk,
-                    nama
-                };
+            } else {
+                const kode = "kat_" + Date.now();
+                const katBaru = { id: kode, produk, kode, nama };
+                await SupabaseDB.upsertKategori(katBaru);
+                daftarKategori.push(katBaru);
             }
-            simpanSemuaData();
+
             resetFormKategoriAdmin();
             bangunFormBomDinamis();
             sinkronDropdownAdmin();
             renderDaftarAdmin();
-            alert("Perubahan Kategori Komponen berhasil disimpan!");
-        } else {
-            const kode = "kat_" + Date.now();
-            daftarKategori.push({ id: kode, produk, kode, nama });
-            simpanSemuaData();
-            resetFormKategoriAdmin();
-            bangunFormBomDinamis();
-            sinkronDropdownAdmin();
-            renderDaftarAdmin();
-            alert("Kategori Komponen berhasil ditambahkan!");
+            alert(isEdit ? "Perubahan Kategori Komponen berhasil disimpan ke Supabase!" : "Kategori Komponen berhasil ditambahkan ke Supabase!");
+        } catch (err) {
+            console.error(err);
+            alert("Gagal menyimpan Kategori Komponen ke Supabase.");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "+ Tambahkan Kategori Komponen";
         }
     });
 
@@ -2178,7 +2207,7 @@ function siapkanModalAdminTersembunyi() {
         renderDaftarAdmin();
     });
 
-    // --- LOGIKA TAB 3: TAMBAH & EDIT MATERIAL + UPLOAD 3 GAMBAR VISUAL ---
+    // --- LOGIKA TAB 3: TAMBAH & EDIT MATERIAL + UPLOAD 3 GAMBAR VISUAL (SUPABASE) ---
     document.getElementById('admMatFileKomponen').addEventListener('change', (e) => {
         if (e.target.files[0]) prosesKompresGambar(e.target.files[0], 500, 350, (url) => { matImgKomp = url; });
     });
@@ -2193,7 +2222,7 @@ function siapkanModalAdminTersembunyi() {
         perbaruiDropdownKategoriMaterialAdmin(e.target.value);
     });
 
-    document.getElementById('btnSimpanMaterialAdmin').addEventListener('click', () => {
+    document.getElementById('btnSimpanMaterialAdmin').addEventListener('click', async () => {
         const produk = document.getElementById('admMatProdukSelect').value;
         const kategori = document.getElementById('admMatKatSelect').value;
         const nama_material = document.getElementById('admMatNama').value.trim();
@@ -2206,31 +2235,14 @@ function siapkanModalAdminTersembunyi() {
             return;
         }
 
-        if (editMaterialId !== null) {
-            const idx = daftarMaterial.findIndex(m => m.id === editMaterialId);
-            if (idx !== -1) {
-                daftarMaterial[idx] = {
-                    ...daftarMaterial[idx],
-                    produk,
-                    kategori,
-                    nama_material,
-                    satuan,
-                    koefisien,
-                    harga_satuan,
-                    img_komponen: matImgKomp,
-                    img_penerapan: matImgPen,
-                    img_hasil: matImgHas
-                };
-            }
-            simpanSemuaData();
-            resetFormMaterialAdmin();
-            bangunFormBomDinamis();
-            sinkronDropdownAdmin();
-            renderDaftarAdmin();
-            alert("Perubahan Spesifikasi Material & Visual berhasil disimpan!");
-        } else {
-            daftarMaterial.push({
-                id: "mat_" + Date.now(),
+        const btn = document.getElementById('btnSimpanMaterialAdmin');
+        btn.disabled = true;
+        btn.textContent = "Menyimpan ke Supabase...";
+
+        try {
+            const isEdit = editMaterialId !== null;
+            const itemMaterial = {
+                id: isEdit ? editMaterialId : "mat_" + Date.now(),
                 produk,
                 kategori,
                 nama_material,
@@ -2240,13 +2252,29 @@ function siapkanModalAdminTersembunyi() {
                 img_komponen: matImgKomp,
                 img_penerapan: matImgPen,
                 img_hasil: matImgHas
-            });
-            simpanSemuaData();
+            };
+
+            await SupabaseDB.upsertMaterial(itemMaterial);
+
+            if (isEdit) {
+                const idx = daftarMaterial.findIndex(m => m.id === editMaterialId);
+                if (idx !== -1) daftarMaterial[idx] = itemMaterial;
+            } else {
+                daftarMaterial.push(itemMaterial);
+            }
+
+            perbaruiStatusDatabase();
             resetFormMaterialAdmin();
             bangunFormBomDinamis();
             sinkronDropdownAdmin();
             renderDaftarAdmin();
-            alert("Spesifikasi Material & Gambar Visual berhasil disimpan!");
+            alert(isEdit ? "Perubahan Spesifikasi Material & Visual berhasil disimpan ke Supabase!" : "Spesifikasi Material & Gambar Visual berhasil disimpan ke Supabase!");
+        } catch (err) {
+            console.error(err);
+            alert("Gagal menyimpan Material ke Supabase.");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "+ Simpan Material & Gambar Visual";
         }
     });
 
@@ -2267,7 +2295,7 @@ function siapkanModalAdminTersembunyi() {
         link.click();
     });
 
-    // --- LOGIKA TAB 4: ATURAN KEPATUTAN PERAKITAN (TAMBAH & EDIT) ---
+    // --- LOGIKA TAB 4: ATURAN KEPATUTAN PERAKITAN (SUPABASE) ---
     document.getElementById('admRuleProdukSelect').addEventListener('change', (e) => {
         sinkronDropdownAturanAdmin(e.target.value);
     });
@@ -2279,7 +2307,7 @@ function siapkanModalAdminTersembunyi() {
         perbaruiChecklistTargetAturanAdmin();
     });
 
-    document.getElementById('btnSimpanAturanKepatutan').addEventListener('click', () => {
+    document.getElementById('btnSimpanAturanKepatutan').addEventListener('click', async () => {
         const produk = document.getElementById('admRuleProdukSelect').value;
         const triggerKategori = document.getElementById('admRuleTriggerKatSelect').value;
         const triggerMaterialId = document.getElementById('admRuleTriggerMatSelect').value;
@@ -2303,55 +2331,64 @@ function siapkanModalAdminTersembunyi() {
             return;
         }
 
-        if (editAturanId !== null) {
-            // Hapus aturan lain yang bentrok kecuali aturan yang sedang diedit
-            daftarAturanKepatutan = daftarAturanKepatutan.filter(a =>
-                a.id === editAturanId ||
-                !(a.produk === produk &&
-                  a.triggerKategori === triggerKategori &&
-                  a.triggerMaterialId === triggerMaterialId &&
-                  a.targetKategori === targetKategori)
-            );
-            const idx = daftarAturanKepatutan.findIndex(a => a.id === editAturanId);
-            if (idx !== -1) {
-                daftarAturanKepatutan[idx] = {
-                    ...daftarAturanKepatutan[idx],
-                    produk,
-                    triggerKategori,
-                    triggerMaterialId,
-                    targetKategori,
-                    allowedMaterialIds,
-                    pesanPeringatan
-                };
-            }
-            simpanSemuaData();
-            resetFormAturanAdmin();
-            bangunFormBomDinamis();
-            renderDaftarAdmin();
-            alert("Perubahan Rumus Kepatutan Perakitan berhasil disimpan!");
-        } else {
-            daftarAturanKepatutan = daftarAturanKepatutan.filter(a =>
-                !(a.produk === produk &&
-                  a.triggerKategori === triggerKategori &&
-                  a.triggerMaterialId === triggerMaterialId &&
-                  a.targetKategori === targetKategori)
-            );
+        const btn = document.getElementById('btnSimpanAturanKepatutan');
+        btn.disabled = true;
+        btn.textContent = "Menyimpan ke Supabase...";
 
-            daftarAturanKepatutan.push({
-                id: "rule_" + Date.now(),
+        try {
+            const isEdit = editAturanId !== null;
+            const aturanIdTarget = isEdit ? editAturanId : "rule_" + Date.now();
+
+            // Hapus aturan lama dari Supabase jika kombinasi pemicu & targetnya bentrok
+            const aturanBentrok = daftarAturanKepatutan.filter(a =>
+                a.id !== aturanIdTarget &&
+                a.produk === produk &&
+                a.triggerKategori === triggerKategori &&
+                a.triggerMaterialId === triggerMaterialId &&
+                a.targetKategori === targetKategori
+            );
+            for (const oldRule of aturanBentrok) {
+                await SupabaseDB.deleteById('bengkel_aturan', 'id', oldRule.id);
+            }
+
+            const itemAturan = {
+                id: aturanIdTarget,
                 produk,
                 triggerKategori,
                 triggerMaterialId,
                 targetKategori,
                 allowedMaterialIds,
                 pesanPeringatan
-            });
+            };
 
-            simpanSemuaData();
+            await SupabaseDB.upsertAturan(itemAturan);
+
+            daftarAturanKepatutan = daftarAturanKepatutan.filter(a =>
+                a.id === aturanIdTarget ||
+                !(a.produk === produk &&
+                  a.triggerKategori === triggerKategori &&
+                  a.triggerMaterialId === triggerMaterialId &&
+                  a.targetKategori === targetKategori)
+            );
+
+            if (isEdit) {
+                const idx = daftarAturanKepatutan.findIndex(a => a.id === editAturanId);
+                if (idx !== -1) daftarAturanKepatutan[idx] = itemAturan;
+            } else {
+                daftarAturanKepatutan.push(itemAturan);
+            }
+
+            perbaruiStatusDatabase();
             resetFormAturanAdmin();
             bangunFormBomDinamis();
             renderDaftarAdmin();
-            alert("Rumus Kepatutan Perakitan berhasil disimpan dan langsung aktif di kalkulator konsumen!");
+            alert(isEdit ? "Perubahan Rumus Kepatutan Perakitan berhasil disimpan ke Supabase!" : "Rumus Kepatutan Perakitan berhasil disimpan ke Supabase!");
+        } catch (err) {
+            console.error(err);
+            alert("Gagal menyimpan Aturan Kepatutan ke Supabase.");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "+ Simpan Rumus Kepatutan Perakitan";
         }
     });
 
@@ -2446,11 +2483,10 @@ function resetFormProyekAdmin() {
 }
 
 window.editProyekAdmin = function(id) {
-    const daftarProyek = JSON.parse(localStorage.getItem(STORAGE_PROYEK_KEY) || "[]");
-    const item = daftarProyek.find(p => p.id === id);
+    const item = daftarProyekCache.find(p => String(p.id) === String(id));
     if (!item) return;
 
-    editProyekId = item.id;
+    editProyekId = String(item.id);
     gambarProyekEstetik = item.gambarDataUrl;
 
     document.getElementById('adminJudulProyek').value = item.judul;
@@ -2613,7 +2649,6 @@ window.editAturanAdmin = function(id) {
     document.getElementById('admRuleTargetKatSelect').value = rule.targetKategori;
     perbaruiChecklistTargetAturanAdmin();
 
-    // Centang ulang sesuai aturan yang tersimpan
     const checkboxes = document.querySelectorAll('#admRuleAllowedChecklist input[type="checkbox"]');
     checkboxes.forEach(cb => {
         cb.checked = rule.allowedMaterialIds.includes(cb.value);
@@ -2742,18 +2777,19 @@ window.updateLabelBadgeChecklist = function(cb) {
 function renderDaftarAdmin() {
     // 1. Daftar Portofolio / Dokumentasi Proyek
     const listProyekEl = document.getElementById('listProyekAdmin');
-    const daftarProyek = JSON.parse(localStorage.getItem(STORAGE_PROYEK_KEY) || "[]");
-    listProyekEl.innerHTML = daftarProyek.length === 0
-        ? `<p style="font-size:0.8rem; color:#6b7280; margin-top:4px;">Belum ada dokumentasi diupload.</p>`
-        : daftarProyek.map(p => `
-            <div class="admin-list-item ${editProyekId === p.id ? 'is-editing-row' : ''}">
-                <span><img src="${p.gambarDataUrl}" class="admin-thumb-mini"><strong>${p.judul}</strong> (${p.labelKategori})</span>
-                <div class="admin-action-group">
-                    <button type="button" class="btn-edit-sm" onclick="editProyekAdmin(${p.id})">Edit</button>
-                    <button type="button" class="btn-danger-sm" onclick="hapusProyekAdmin(${p.id})">Hapus</button>
+    if (listProyekEl) {
+        listProyekEl.innerHTML = daftarProyekCache.length === 0
+            ? `<p style="font-size:0.8rem; color:#6b7280; margin-top:4px;">Belum ada dokumentasi diupload.</p>`
+            : daftarProyekCache.map(p => `
+                <div class="admin-list-item ${String(editProyekId) === String(p.id) ? 'is-editing-row' : ''}">
+                    <span><img src="${p.gambarDataUrl}" class="admin-thumb-mini"><strong>${p.judul}</strong> (${p.labelKategori})</span>
+                    <div class="admin-action-group">
+                        <button type="button" class="btn-edit-sm" onclick="editProyekAdmin('${p.id}')">Edit</button>
+                        <button type="button" class="btn-danger-sm" onclick="hapusProyekAdmin('${p.id}')">Hapus</button>
+                    </div>
                 </div>
-            </div>
-        `).join('');
+            `).join('');
+    }
 
     // 2. Daftar Produk Jadi
     const listProdEl = document.getElementById('listProdukAdmin');
@@ -2835,82 +2871,112 @@ function renderDaftarAdmin() {
 }
 
 // ==========================================
-// FUNGSI HAPUS DENGAN KONFIRMASI NOTIFIKASI
+// FUNGSI HAPUS DENGAN KONFIRMASI NOTIFIKASI + SUPABASE
 // ==========================================
-window.hapusProyekAdmin = function(id) {
-    let daftar = JSON.parse(localStorage.getItem(STORAGE_PROYEK_KEY) || "[]");
-    const target = daftar.find(p => p.id === id);
+window.hapusProyekAdmin = async function(id) {
+    const target = daftarProyekCache.find(p => String(p.id) === String(id));
     const namaItem = target ? `"${target.judul}"` : "dokumentasi proyek ini";
 
     if (!confirm(`Konfirmasi Penghapusan:\nApakah Anda yakin ingin menghapus ${namaItem} dari portofolio?`)) return;
 
-    daftar = daftar.filter(p => p.id !== id);
-    localStorage.setItem(STORAGE_PROYEK_KEY, JSON.stringify(daftar));
-    if (editProyekId === id) resetFormProyekAdmin();
-    muatProyekKustomGaleri();
-    renderDaftarAdmin();
-    alert("Dokumentasi proyek telah dihapus.");
+    try {
+        await SupabaseDB.deleteById('bengkel_proyek', 'id', id);
+        if (String(editProyekId) === String(id)) resetFormProyekAdmin();
+        await muatProyekKustomGaleri();
+        renderDaftarAdmin();
+        alert("Dokumentasi proyek telah dihapus dari Supabase.");
+    } catch (err) {
+        console.error(err);
+        alert("Gagal menghapus dokumentasi proyek.");
+    }
 };
 
-window.hapusProdukAdmin = function(kode) {
+window.hapusProdukAdmin = async function(kode) {
     const target = daftarProduk.find(p => p.kode === kode);
     const namaItem = target ? `"${target.nama}"` : "produk ini";
 
     if (!confirm(`Konfirmasi Penghapusan:\nApakah Anda yakin ingin menghapus produk ${namaItem} beserta seluruh kategori, material, dan aturan kepatutan di dalamnya?`)) return;
 
-    daftarProduk = daftarProduk.filter(p => p.kode !== kode);
-    daftarKategori = daftarKategori.filter(k => k.produk !== kode);
-    daftarMaterial = daftarMaterial.filter(m => m.produk !== kode);
-    daftarAturanKepatutan = daftarAturanKepatutan.filter(a => a.produk !== kode);
-    if (editProdukKode === kode) resetFormProdukAdmin();
-    simpanSemuaData();
-    bangunFormBomDinamis();
-    sinkronDropdownAdmin();
-    renderDaftarAdmin();
-    alert("Produk Jadi telah dihapus.");
+    try {
+        await SupabaseDB.deleteById('bengkel_produk', 'kode', kode);
+        daftarProduk = daftarProduk.filter(p => p.kode !== kode);
+        daftarKategori = daftarKategori.filter(k => k.produk !== kode);
+        daftarMaterial = daftarMaterial.filter(m => m.produk !== kode);
+        daftarAturanKepatutan = daftarAturanKepatutan.filter(a => a.produk !== kode);
+
+        if (editProdukKode === kode) resetFormProdukAdmin();
+        perbaruiStatusDatabase();
+        bangunFormBomDinamis();
+        sinkronDropdownAdmin();
+        renderDaftarAdmin();
+        alert("Produk Jadi telah dihapus dari Supabase.");
+    } catch (err) {
+        console.error(err);
+        alert("Gagal menghapus Produk Jadi.");
+    }
 };
 
-window.hapusKategoriAdmin = function(id) {
+window.hapusKategoriAdmin = async function(id) {
     const target = daftarKategori.find(k => k.id === id);
     const namaItem = target ? `"${target.nama}"` : "kategori ini";
 
     if (!confirm(`Konfirmasi Penghapusan:\nApakah Anda yakin ingin menghapus kategori komponen ${namaItem}?`)) return;
 
-    daftarKategori = daftarKategori.filter(k => k.id !== id);
-    daftarAturanKepatutan = daftarAturanKepatutan.filter(a => a.triggerKategori !== id && a.targetKategori !== id);
-    if (editKategoriId === id) resetFormKategoriAdmin();
-    simpanSemuaData();
-    bangunFormBomDinamis();
-    sinkronDropdownAdmin();
-    renderDaftarAdmin();
-    alert("Kategori komponen telah dihapus.");
+    try {
+        await SupabaseDB.deleteById('bengkel_kategori', 'id', id);
+        daftarKategori = daftarKategori.filter(k => k.id !== id);
+        daftarAturanKepatutan = daftarAturanKepatutan.filter(a => a.triggerKategori !== id && a.targetKategori !== id);
+
+        if (editKategoriId === id) resetFormKategoriAdmin();
+        bangunFormBomDinamis();
+        sinkronDropdownAdmin();
+        renderDaftarAdmin();
+        alert("Kategori komponen telah dihapus dari Supabase.");
+    } catch (err) {
+        console.error(err);
+        alert("Gagal menghapus kategori komponen.");
+    }
 };
 
-window.hapusMaterialAdmin = function(id) {
+window.hapusMaterialAdmin = async function(id) {
     const target = daftarMaterial.find(m => m.id === id);
     const namaItem = target ? `"${target.nama_material}"` : "material ini";
 
     if (!confirm(`Konfirmasi Penghapusan:\nApakah Anda yakin ingin menghapus material ${namaItem}?`)) return;
 
-    daftarMaterial = daftarMaterial.filter(m => m.id !== id);
-    daftarAturanKepatutan = daftarAturanKepatutan.filter(a => a.triggerMaterialId !== id);
-    if (editMaterialId === id) resetFormMaterialAdmin();
-    simpanSemuaData();
-    bangunFormBomDinamis();
-    sinkronDropdownAdmin();
-    renderDaftarAdmin();
-    alert("Material telah dihapus.");
+    try {
+        await SupabaseDB.deleteById('bengkel_material', 'id', id);
+        daftarMaterial = daftarMaterial.filter(m => m.id !== id);
+        daftarAturanKepatutan = daftarAturanKepatutan.filter(a => a.triggerMaterialId !== id);
+
+        if (editMaterialId === id) resetFormMaterialAdmin();
+        perbaruiStatusDatabase();
+        bangunFormBomDinamis();
+        sinkronDropdownAdmin();
+        renderDaftarAdmin();
+        alert("Material telah dihapus dari Supabase.");
+    } catch (err) {
+        console.error(err);
+        alert("Gagal menghapus material.");
+    }
 };
 
-window.hapusAturanAdmin = function(id) {
+window.hapusAturanAdmin = async function(id) {
     if (!confirm("Konfirmasi Penghapusan:\nApakah Anda yakin ingin menghapus aturan kepatutan perakitan ini?")) return;
 
-    daftarAturanKepatutan = daftarAturanKepatutan.filter(a => a.id !== id);
-    if (editAturanId === id) resetFormAturanAdmin();
-    simpanSemuaData();
-    bangunFormBomDinamis();
-    renderDaftarAdmin();
-    alert("Aturan kepatutan perakitan telah dihapus.");
+    try {
+        await SupabaseDB.deleteById('bengkel_aturan', 'id', id);
+        daftarAturanKepatutan = daftarAturanKepatutan.filter(a => a.id !== id);
+
+        if (editAturanId === id) resetFormAturanAdmin();
+        perbaruiStatusDatabase();
+        bangunFormBomDinamis();
+        renderDaftarAdmin();
+        alert("Aturan kepatutan perakitan telah dihapus dari Supabase.");
+    } catch (err) {
+        console.error(err);
+        alert("Gagal menghapus aturan kepatutan.");
+    }
 };
 
 function bukaPanelAdmin() {
@@ -2955,13 +3021,15 @@ document.addEventListener('keydown', (e) => {
 
 // Pemicu Tersembunyi 3: Parameter URL ?admin=1
 if (new URLSearchParams(window.location.search).get('admin') === '1') {
-    setTimeout(bukaPanelAdmin, 400);
+    setTimeout(bukaPanelAdmin, 500);
 }
 
 // ==========================================
-// INISIALISASI SAAT HALAMAN DIBUKA
+// INISIALISASI ASYNCHRONOUS SAAT HALAMAN DIBUKA
 // ==========================================
-muatSemuaData();
-pasangEventFilterGaleri();
-muatProyekKustomGaleri();
-bangunFormBomDinamis();
+(async function inisialisasiAplikasi() {
+    await muatSemuaData();
+    pasangEventFilterGaleri();
+    await muatProyekKustomGaleri();
+    bangunFormBomDinamis();
+})();
